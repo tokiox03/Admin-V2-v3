@@ -1,0 +1,377 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local commands = {"rocket", "balloon", "inverse", "tiny", "jumpscare", "morph"}
+local guiName = "AdminExploitBlackGUI"
+
+-- Persistent session variables
+local DEFAULT_KEY = Enum.KeyCode.RightControl
+local savedKeyCode = _G.AdminExploitSavedKey or DEFAULT_KEY
+local lastTargetUserId = _G.AdminExploitLastTarget or nil
+
+local function getAvatarThumb(userId)
+    local content, _ = Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+    return content
+end
+
+local function getNearestPlayer()
+    local nearest, minDist
+    if not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then return nil end
+    local myPos = LocalPlayer.Character.HumanoidRootPart.Position
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local pos = plr.Character.HumanoidRootPart.Position
+            local dist = (myPos - pos).Magnitude
+            if (not minDist) or (dist < minDist) then
+                nearest = plr
+                minDist = dist
+            end
+        end
+    end
+    return nearest
+end
+
+local ScreenGui
+
+local function createGUI()
+    if CoreGui:FindFirstChild(guiName) then CoreGui[guiName]:Destroy() end
+
+    ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = guiName
+    ScreenGui.Parent = CoreGui
+    ScreenGui.IgnoreGuiInset = true
+    ScreenGui.ResetOnSpawn = false
+
+    local guiWidth, guiHeight = 260, 345
+
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(0, guiWidth, 0, guiHeight)
+    Frame.Position = UDim2.new(0.5, -guiWidth/2, 0.35, -guiHeight/2)
+    Frame.BackgroundColor3 = Color3.fromRGB(16,16,18)
+    Frame.BorderSizePixel = 0
+    Frame.AnchorPoint = Vector2.new(0,0)
+    Frame.Parent = ScreenGui
+    Frame.Active = true
+    Frame.Draggable = true
+
+    local UICorner = Instance.new("UICorner")
+    UICorner.CornerRadius = UDim.new(0,16)
+    UICorner.Parent = Frame
+
+    -- Title
+    local Title = Instance.new("TextLabel")
+    Title.Size = UDim2.new(1, -120, 0, 32)
+    Title.Position = UDim2.new(0, 16, 0, 10)
+    Title.BackgroundTransparency = 1
+    Title.Text = "Tokioxv2"
+    Title.TextColor3 = Color3.fromRGB(220,255,255)
+    Title.TextXAlignment = Enum.TextXAlignment.Left
+    Title.Font = Enum.Font.GothamBold
+    Title.TextSize = 21
+    Title.Parent = Frame
+
+    -- Refresh Button
+    local RefreshBtn = Instance.new("TextButton")
+    RefreshBtn.Size = UDim2.new(0, 36, 0, 32)
+    RefreshBtn.Position = UDim2.new(1, -124, 0, 10)
+    RefreshBtn.BackgroundColor3 = Color3.fromRGB(30,30,36)
+    RefreshBtn.Text = "refresh"
+    RefreshBtn.TextColor3 = Color3.fromRGB(0,220,220)
+    RefreshBtn.Font = Enum.Font.GothamSemibold
+    RefreshBtn.TextSize = 12
+    RefreshBtn.AutoButtonColor = true
+    RefreshBtn.Parent = Frame
+    local UICorner2 = Instance.new("UICorner", RefreshBtn)
+    UICorner2.CornerRadius = UDim.new(1,0)
+
+    -- Hotkey/Settings Button
+    local HotkeyBtn = Instance.new("TextButton")
+    HotkeyBtn.Size = UDim2.new(0, 36, 0, 32)
+    HotkeyBtn.Position = UDim2.new(1, -80, 0, 10)
+    HotkeyBtn.BackgroundColor3 = Color3.fromRGB(35,35,40)
+    HotkeyBtn.Text = "Key"
+    HotkeyBtn.TextColor3 = Color3.fromRGB(130,220,255)
+    HotkeyBtn.Font = Enum.Font.GothamBold
+    HotkeyBtn.TextSize = 14
+    HotkeyBtn.AutoButtonColor = true
+    HotkeyBtn.Parent = Frame
+    local UICorner4 = Instance.new("UICorner", HotkeyBtn)
+    UICorner4.CornerRadius = UDim.new(1,0)
+
+    -- Close Button
+    local CloseBtn = Instance.new("TextButton")
+    CloseBtn.Size = UDim2.new(0, 36, 0, 32)
+    CloseBtn.Position = UDim2.new(1, -36, 0, 10)
+    CloseBtn.BackgroundColor3 = Color3.fromRGB(44,0,0)
+    CloseBtn.Text = "Close"
+    CloseBtn.TextColor3 = Color3.fromRGB(255,90,90)
+    CloseBtn.Font = Enum.Font.GothamBold
+    CloseBtn.TextSize = 12
+    CloseBtn.AutoButtonColor = true
+    CloseBtn.Parent = Frame
+    local UICorner3 = Instance.new("UICorner", CloseBtn)
+    UICorner3.CornerRadius = UDim.new(1,0)
+
+    -- Separator Line
+    local LineSep = Instance.new("Frame")
+    LineSep.Size = UDim2.new(1,-32,0,1)
+    LineSep.Position = UDim2.new(0,16,0,50)
+    LineSep.BackgroundColor3 = Color3.fromRGB(30,30,36)
+    LineSep.BackgroundTransparency = 0.35
+    LineSep.BorderSizePixel = 0
+    LineSep.Parent = Frame
+
+    -- PlayerList
+    local PlayerList = Instance.new("ScrollingFrame")
+    PlayerList.Position = UDim2.new(0, 16, 0, 60)
+    PlayerList.Size = UDim2.new(1, -32, 1, -110)
+    PlayerList.CanvasSize = UDim2.new(0, 0, 0, 0)
+    PlayerList.BackgroundColor3 = Color3.fromRGB(20,20,24)
+    PlayerList.ScrollBarThickness = 7
+    PlayerList.BorderSizePixel = 0
+    PlayerList.Parent = Frame
+    local PlayerUICorner = Instance.new("UICorner", PlayerList)
+    PlayerUICorner.CornerRadius = UDim.new(0,12)
+
+    local UIListLayout = Instance.new("UIListLayout")
+    UIListLayout.Padding = UDim.new(0,4)
+    UIListLayout.Parent = PlayerList
+    UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+    local function updatePlayerList()
+        for _, v in pairs(PlayerList:GetChildren()) do
+            if v:IsA("Frame") then v:Destroy() end
+        end
+        local yCount = 0
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr == LocalPlayer then continue end
+            yCount += 1
+            local elem = Instance.new("Frame")
+            elem.Size = UDim2.new(1, 0, 0, 46)
+            elem.BackgroundColor3 = Color3.fromRGB(27,27,32)
+            elem.BorderSizePixel = 0
+            local eUICorner = Instance.new("UICorner", elem)
+            eUICorner.CornerRadius = UDim.new(0,8)
+            elem.Parent = PlayerList
+
+            local avatar = Instance.new("ImageLabel")
+            avatar.Size = UDim2.new(0,38,0,38)
+            avatar.Position = UDim2.new(0,5,0,4)
+            avatar.BackgroundTransparency = 1
+            avatar.Image = getAvatarThumb(plr.UserId)
+            avatar.Parent = elem
+
+            local uname = Instance.new("TextLabel")
+            uname.Position = UDim2.new(0, 48, 0, 6)
+            uname.Size = UDim2.new(1, -108, 0, 18)
+            uname.BackgroundTransparency = 1
+            uname.Text = plr.Name
+            uname.TextColor3 = Color3.fromRGB(200,255,255)
+            uname.Font = Enum.Font.GothamSemibold
+            uname.TextSize = 14
+            uname.TextXAlignment = Enum.TextXAlignment.Left
+            uname.Parent = elem
+
+            local dname = Instance.new("TextLabel")
+            dname.Position = UDim2.new(0,48,0,23)
+            dname.Size = UDim2.new(1,-108,0,15)
+            dname.BackgroundTransparency = 1
+            dname.Text = "("..plr.DisplayName..")"
+            dname.TextColor3 = Color3.fromRGB(90,150,190)
+            dname.Font = Enum.Font.Gotham
+            dname.TextSize = 12
+            dname.TextXAlignment = Enum.TextXAlignment.Left
+            dname.Parent = elem
+
+            elem.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                    for _, cmd in ipairs(commands) do
+                        pcall(function()
+                            ReplicatedStorage.Packages.Net["RE/AdminPanelService/ExecuteCommand"]:FireServer(plr, cmd)
+                        end)
+                    end
+                    elem.BackgroundColor3 = Color3.fromRGB(13,80,97)
+                    wait(0.18)
+                    elem.BackgroundColor3 = Color3.fromRGB(27,27,32)
+
+                    -- Save last used player for session persistence
+                    _G.AdminExploitLastTarget = plr.UserId
+                    lastTargetUserId = plr.UserId
+
+                    -- Update current target label
+                    if ScreenGui and ScreenGui:FindFirstChild("CurrentTargetLabel") then
+                        ScreenGui.CurrentTargetLabel.Text = "(Letzter Zielspieler: "..plr.Name..")"
+                    end
+                end
+            end)
+        end
+        PlayerList.CanvasSize = UDim2.new(0,0,0,yCount*50)
+    end
+
+    CloseBtn.MouseButton1Click:Connect(function()
+        ScreenGui.Enabled = false
+    end)
+
+    RefreshBtn.MouseButton1Click:Connect(updatePlayerList)
+    Players.PlayerAdded:Connect(updatePlayerList)
+    Players.PlayerRemoving:Connect(updatePlayerList)
+
+    updatePlayerList()
+
+    -- HOTKEY-CHANGER UI (like before)
+    local hotkeyPromptFrame = Instance.new("Frame")
+    hotkeyPromptFrame.Visible = false
+    hotkeyPromptFrame.Size = UDim2.new(0,220,0,70)
+    hotkeyPromptFrame.Position = UDim2.new(0.5,-110,0.5,-35)
+    hotkeyPromptFrame.BackgroundColor3 = Color3.fromRGB(15,20,35)
+    hotkeyPromptFrame.BackgroundTransparency = 0.08
+    hotkeyPromptFrame.Parent = ScreenGui
+    hotkeyPromptFrame.ZIndex = 50
+    hotkeyPromptFrame.Active = true
+
+    local hkCorner = Instance.new("UICorner", hotkeyPromptFrame)
+    hkCorner.CornerRadius = UDim.new(0,12)
+
+    local hkLabel = Instance.new("TextLabel")
+    hkLabel.Size = UDim2.new(1,-20,0,22)
+    hkLabel.Position = UDim2.new(0,10,0,10)
+    hkLabel.BackgroundTransparency = 1
+    hkLabel.TextColor3 = Color3.fromRGB(120,210,255)
+    hkLabel.Font = Enum.Font.GothamSemibold
+    hkLabel.TextSize = 17
+    hkLabel.TextXAlignment = Enum.TextXAlignment.Center
+    hkLabel.TextYAlignment = Enum.TextYAlignment.Top
+    hkLabel.Text = "Drücke eine Taste für neuen Hotkey..."
+    hkLabel.ZIndex = 51
+    hkLabel.Parent = hotkeyPromptFrame
+
+    local hkCurrent = Instance.new("TextLabel")
+    hkCurrent.Size = UDim2.new(1,-20,0,28)
+    hkCurrent.Position = UDim2.new(0,10,0,34)
+    hkCurrent.BackgroundTransparency = 1
+    hkCurrent.TextColor3 = Color3.fromRGB(180,200,255)
+    hkCurrent.Font = Enum.Font.Gotham
+    hkCurrent.TextSize = 16
+    hkCurrent.TextXAlignment = Enum.TextXAlignment.Center
+    hkCurrent.TextYAlignment = Enum.TextYAlignment.Top
+    hkCurrent.Text = "(Aktuell: "..tostring(savedKeyCode).." )"
+    hkCurrent.ZIndex = 51
+    hkCurrent.Parent = hotkeyPromptFrame
+
+    local changingHotkey = false
+
+    local function openHotkeyPrompt()
+        hotkeyPromptFrame.Visible = true
+        changingHotkey = true
+        hkCurrent.Text = "(Aktuell: "..tostring(savedKeyCode).." )"
+        hkLabel.Text = "Drücke eine Taste für neuen Hotkey..."
+        UserInputService.MouseIconEnabled = false
+        Frame.Active = false
+        Frame.Draggable = false
+    end
+
+    local function closeHotkeyPrompt()
+        hotkeyPromptFrame.Visible = false
+        changingHotkey = false
+        UserInputService.MouseIconEnabled = true
+        Frame.Active = true
+        Frame.Draggable = true
+    end
+
+    HotkeyBtn.MouseButton1Click:Connect(openHotkeyPrompt)
+
+    UserInputService.InputBegan:Connect(function(input,gp)
+        if not ScreenGui or not ScreenGui.Enabled then return end
+        if changingHotkey then
+            if input.UserInputType==Enum.UserInputType.Keyboard and input.KeyCode~=Enum.KeyCode.Unknown then
+                savedKeyCode=input.KeyCode
+                _G.AdminExploitSavedKey=savedKeyCode
+                closeHotkeyPrompt()
+                hkCurrent.Text="(Aktuell: "..tostring(savedKeyCode).." )"
+            end
+        end
+    end)
+
+    UserInputService.InputBegan:Connect(function(input,gp)
+        if changingHotkey and (input.KeyCode == Enum.KeyCode.Escape) then
+            closeHotkeyPrompt()
+        end
+    end)
+
+    -- Show current target label at GUI bottom
+    local currentTargetLabel = Instance.new("TextLabel")
+    currentTargetLabel.Name = "CurrentTargetLabel"
+    currentTargetLabel.Size = UDim2.new(1,-32,0,24)
+    currentTargetLabel.Position = UDim2.new(0,16,1,-36)
+    currentTargetLabel.BackgroundTransparency = 1
+    currentTargetLabel.Font = Enum.Font.GothamSemibold
+    currentTargetLabel.TextSize = 15
+    currentTargetLabel.TextColor3=Color3.fromRGB(140,230,170)
+    currentTargetLabel.TextXAlignment=Enum.TextXAlignment.Left
+    if lastTargetUserId then
+        local lastPlr=Players:GetPlayerByUserId(lastTargetUserId)
+        currentTargetLabel.Text="(Letzter Zielspieler: "..(lastPlr and lastPlr.Name or tostring(lastTargetUserId))..")"
+    else
+        currentTargetLabel.Text="(Hotkey: "..tostring(savedKeyCode)..")"
+    end
+    currentTargetLabel.Parent=ScreenGui
+end
+
+createGUI()
+
+-- HOTKEY: Execute on nearest player (not self), and persist info in _G!
+UserInputService.InputBegan:Connect(function(input,isTyping)
+    if isTyping then return end
+    if input.UserInputType==Enum.UserInputType.Keyboard and input.KeyCode == savedKeyCode then
+
+        -- Get nearest player (besides you)
+        local targetPlayer 
+        if lastTargetUserId and Players:GetPlayerByUserId(lastTargetUserId) then
+            targetPlayer=Players:GetPlayerByUserId(lastTargetUserId)
+        else
+            targetPlayer=getNearestPlayer()
+        end
+
+        if targetPlayer then
+            for _, cmd in ipairs(commands) do
+                pcall(function()
+                    ReplicatedStorage.Packages.Net["RE/AdminPanelService/ExecuteCommand"]:FireServer(targetPlayer, cmd)
+                end)
+            end
+
+            -- Persist target for this session:
+            _G.AdminExploitLastTarget=targetPlayer.UserId
+
+            -- Show in GUI label if open:
+            if ScreenGui and ScreenGui:FindFirstChild("CurrentTargetLabel") then
+                ScreenGui.CurrentTargetLabel.Text="(Letzter Zielspieler: "..targetPlayer.Name..")"
+            end
+
+        else
+            -- Feedback: Kein Spieler gefunden!
+            if ScreenGui and ScreenGui:FindFirstChild("CurrentTargetLabel") then
+                ScreenGui.CurrentTargetLabel.Text="(Kein Ziel gefunden!)"
+            end
+        end
+
+        -- Optional: Show quick hint (flash GUI)
+        if ScreenGui then ScreenGui.Enabled=true end
+        wait(0.18)
+        if ScreenGui then ScreenGui.Enabled=true end -- don't auto-hide GUI
+
+    end
+end)
+
+-- Nach Respawn bleibt GUI und Hotkey erhalten:
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.1)
+    if not CoreGui:FindFirstChild(guiName) then
+        createGUI()
+    else
+        CoreGui[guiName].Enabled=true
+    end
+end)
+
+-- _G Speichert Hotkey und letzten Zielspieler für die Session (solange Roblox Client nicht neu gestartet wird!)
